@@ -53,10 +53,10 @@ void LogIfChanged(float vanilla, float patched) {
          patched > 0.0f ? pivot / patched : 0.0f);
 }
 
-float HookedWeaponFov(int clientNum, int flag) {
-    const float vanilla = g_original(clientNum, flag);
+float HookedWeaponFov(int weaponId, int flag) {
+    const float vanilla = g_original(weaponId, flag);
 
-    weapon::ApplyFromClient(clientNum);
+    weapon::Apply(weaponId);
 
     if (!g_enabled.load(std::memory_order_relaxed)) return vanilla;
     if (!(vanilla > 0.5f) || vanilla > 179.0f) return vanilla;

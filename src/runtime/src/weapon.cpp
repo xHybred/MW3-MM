@@ -1,5 +1,6 @@
 #include "weapon.h"
 
+#include "coop.h"
 #include "log.h"
 #include "settings.h"
 
@@ -13,8 +14,8 @@
 
 namespace
 {
-    // 0x14004E86E0 is indexed by client and holds the WeaponCompleteDef the
-    // engine uses for that client: FUN_140022630 reads adsZoomFov at +0x90 from
+    // 0x14004E86E0 is indexed by weapon and holds the WeaponCompleteDef the
+    // engine uses for that weapon: FUN_140022630 reads adsZoomFov at +0x90 from
     // it, and the effect pointers at +0x08 lead to the WeaponDef the renderer
     // uses.
     constexpr size_t kWeaponDefArray = 0x4E86E0;
@@ -27,18 +28,19 @@ namespace
     // reached gameplay (hipfire stayed vanilla until the weapon was re-equipped
     // and the copy was rebuilt). Both targets are written.
     constexpr size_t kWeaponStateArray = 0x4E8E60;
-    constexpr size_t kRedirectIndex = 0xC8;
+    // The weapon an attachment switches to, such as a launcher or a hybrid sight.
+    constexpr size_t kAltWeapon = 0xC8;
     constexpr size_t kWeaponDefPointer = 0x08;
     // WeaponDef::viewFlashEffect: the first-person muzzle flash, smoke puff
     // included. There is no separate smoke slot in the weapon definition.
     constexpr size_t kFlashEffect = 0x70;
-    // The engine asks for entity numbers here, not just the four local clients,
-    // so survival bots come through with values well above 3.
-    constexpr int kMaxClients = 1024;
+    // The low byte of a weapon id is its table index, the rest are attachments.
+    // The two tables are 0x780 bytes apart, which is 240 entries.
+    constexpr int kMaxWeapons = 240;
     // A kick amplitude is a small fraction of a degree and a spread is a cone
     // in degrees. Anything outside this is not one of our fields.
     constexpr float kPlausibleValue = 100.0f;
-    constexpr size_t kDefSlots = 64;
+    constexpr size_t kDefSlots = 2 * kMaxWeapons;
 
     enum class Group
     {
@@ -86,6 +88,7 @@ namespace
     {
         void* def;
         float vanilla[kFieldCount];
+        float current[kFieldCount];
         // The state copy does not necessarily share the whole layout with the
         // WeaponDef, so each offset is judged on its own instead of rejecting
         // the object wholesale.
@@ -107,8 +110,7 @@ namespace
     std::atomic<float> g_spreadAccuracy{0.0f};
     std::atomic<float> g_spreadBloom{0.0f};
     std::atomic<bool> g_log{false};
-    std::atomic<bool> g_reportedClient{false};
-    bool g_seenClient[kMaxClients] = {};
+    bool g_seenWeapon[kMaxWeapons] = {};
 
     uintptr_t ImageBase()
     {
@@ -151,17 +153,33 @@ namespace
         return false;
     }
 
+    // The engine never writes these fields itself, so a value that is not the
+    // one last seen here means a level change put another weapon at this address.
+    bool Replaced(const DefSlot& slot)
+    {
+        const auto* base = static_cast<const unsigned char*>(slot.def);
+        for (size_t i = 0; i < kFieldCount; ++i)
+        {
+            if (std::memcmp(base + kFields[i].offset, &slot.current[i], sizeof(float)) != 0)
+                return true;
+        }
+        return false;
+    }
+
     // Keeps one set of original values per object. Without this, writing a
     // scaled value and later scaling it again would compound every frame.
     DefSlot* SlotFor(void* def, const char* name, const char* label, bool withFlash, bool announce)
     {
-        for (size_t i = 0; i < g_defCount; ++i)
+        DefSlot* slot = nullptr;
+        for (size_t i = 0; i < g_defCount && !slot; ++i)
         {
             if (g_defs[i].def == def)
-                return g_defs[i].usableFields > 0 ? &g_defs[i] : nullptr;
+                slot = &g_defs[i];
         }
+        if (slot && !Replaced(*slot))
+            return slot->usableFields > 0 ? slot : nullptr;
 
-        if (g_defCount >= kDefSlots)
+        if (!slot && g_defCount >= kDefSlots)
         {
             if (!g_slotsFull)
             {
@@ -171,7 +189,8 @@ namespace
             return nullptr;
         }
 
-        DefSlot* slot = &g_defs[g_defCount++];
+        if (!slot)
+            slot = &g_defs[g_defCount++];
         slot->def = def;
         slot->usableFields = 0;
         slot->modifiedFlash = false;
@@ -181,6 +200,7 @@ namespace
         {
             const float value = *reinterpret_cast<float*>(base + kFields[i].offset);
             slot->vanilla[i] = value;
+            slot->current[i] = value;
             slot->fieldOk[i] = PlausibleValue(value);
             slot->modified[i] = false;
             if (slot->fieldOk[i])
@@ -270,6 +290,7 @@ namespace
                              kFields[i].offset, *value, wanted);
                     }
                     *value = wanted;
+                    slot->current[i] = wanted;
                     slot->modified[i] = true;
                 }
             }
@@ -283,6 +304,7 @@ namespace
                              target, kFields[i].offset, *value, vanilla);
                     }
                     *value = vanilla;
+                    slot->current[i] = vanilla;
                 }
                 slot->modified[i] = false;
             }
@@ -302,6 +324,7 @@ namespace
                 {
                     if (logging)
                         LogF(L"weapon: %S flash %p -> null", name, *flashSlot);
+                    slot->vanillaFlash = *flashSlot;
                     *flashSlot = nullptr;
                     slot->modifiedFlash = true;
                 }
@@ -319,110 +342,111 @@ namespace
             }
         }
     }
+
+    Strengths CurrentStrengths()
+    {
+        const bool kickOn = g_enabled.load(std::memory_order_relaxed);
+        const bool spreadOn =
+            g_spreadEnabled.load(std::memory_order_relaxed) && !coop::InMatch();
+        return {
+            kickOn ? g_strength.load(std::memory_order_relaxed) : 1.0f,
+            spreadOn ? 1.0f - g_spreadAccuracy.load(std::memory_order_relaxed) : 1.0f,
+            spreadOn ? 1.0f - g_spreadBloom.load(std::memory_order_relaxed) : 1.0f,
+        };
+    }
+
+    // The engine's own rule: an "iw5_" weapon never follows its alternate.
+    int AltIndex(const void* def, const char* name)
+    {
+        if (std::strncmp(name, "iw5_", 4) == 0)
+            return 0;
+        return *(static_cast<const unsigned char*>(def) + kAltWeapon);
+    }
+
+    bool IsTracked(int index)
+    {
+        const void* def = reinterpret_cast<void**>(ImageBase() + kWeaponDefArray)[index];
+        if (!def)
+            return false;
+        const void* weaponDef =
+            *reinterpret_cast<void* const*>(static_cast<const char*>(def) + kWeaponDefPointer);
+        const void* state = reinterpret_cast<void**>(ImageBase() + kWeaponStateArray)[index];
+        for (size_t i = 0; i < g_defCount; ++i)
+        {
+            if (g_defs[i].def == weaponDef || g_defs[i].def == state)
+                return true;
+        }
+        return false;
+    }
+
+    void ApplyToIndex(int index, const Strengths& strengths, bool logging)
+    {
+        if (index < 0 || index >= kMaxWeapons)
+            return;
+
+        void* def = reinterpret_cast<void**>(ImageBase() + kWeaponDefArray)[index];
+        if (!def)
+            return;
+
+        const char* name = *reinterpret_cast<char**>(def);
+        // Slot 0 is "none" and some entries are placeholders.
+        if (!IsWeaponName(name) || std::strcmp(name, "none") == 0 ||
+            std::strcmp(name, "defaultweapon") == 0)
+            return;
+
+        void* weaponDef = *reinterpret_cast<void**>(static_cast<char*>(def) + kWeaponDefPointer);
+        if (!weaponDef)
+            return;
+
+        if (logging && !g_seenWeapon[index])
+        {
+            g_seenWeapon[index] = true;
+            LogF(L"weapon: slot %d %S def %p", index, name, weaponDef);
+        }
+
+        ApplyToTarget(weaponDef, name, "def", true, strengths, logging);
+
+        // The gameplay readers use the state table, which may be a separate copy.
+        void* state = reinterpret_cast<void**>(ImageBase() + kWeaponStateArray)[index];
+        if (state && state != weaponDef)
+            ApplyToTarget(state, name, "state", false, strengths, logging);
+    }
 }
 
-void weapon::ApplyFromClient(int clientNum)
+void weapon::Apply(int weaponId)
 {
-    const bool enabled = g_enabled.load(std::memory_order_relaxed);
-    const bool spreadOn = g_spreadEnabled.load(std::memory_order_relaxed);
-    const Strengths strengths{
-        enabled ? g_strength.load(std::memory_order_relaxed) : 1.0f,
-        spreadOn ? 1.0f - g_spreadAccuracy.load(std::memory_order_relaxed) : 1.0f,
-        spreadOn ? 1.0f - g_spreadBloom.load(std::memory_order_relaxed) : 1.0f,
-    };
+    const Strengths strengths = CurrentStrengths();
     const bool neutral = strengths.Neutral() && g_flashEnabled.load(std::memory_order_relaxed);
     // At stock values there is nothing to change. Keep the diagnostic reads
     // quiet as well so no log file is opened from the weapon FOV path.
     const bool logging = g_log.load(std::memory_order_relaxed) && !neutral;
 
-    if (clientNum < 0 || clientNum >= kMaxClients)
+    // The other player and the enemies fire weapons on this PC too, so entering
+    // co-op restores every weapon changed earlier and not only the one in hand.
+    static bool wasCoop = false;
+    const bool isCoop = coop::InMatch();
+    if (isCoop && !wasCoop)
     {
-        if (logging && !g_reportedClient.exchange(true))
-            LogF(L"weapon: engine asked for %d, outside the table", clientNum);
-        return;
-    }
-
-    auto** defs = reinterpret_cast<void**>(ImageBase() + kWeaponDefArray);
-    auto** states = reinterpret_cast<void**>(ImageBase() + kWeaponStateArray);
-    void* def = defs[clientNum];
-    void* rawDef = def;
-    const char* rawName = def ? *reinterpret_cast<char**>(def) : nullptr;
-    int redirect = -1;
-    int index = clientNum;
-
-    // Which clients the engine actually asks about, and what each slot holds.
-    // This is the only way to see why a weapon's fields are never touched.
-    if (logging && !g_seenClient[clientNum])
-    {
-        g_seenClient[clientNum] = true;
-        LogF(L"weapon: client %d def %p", clientNum, def);
-    }
-
-    if (!def)
-        return;
-
-    auto* name = *reinterpret_cast<char**>(def);
-
-    // The engine picks the slot like this: a def whose name starts with "iw5_"
-    // is its own slot, anything else follows the byte at +0xC8 (see 0x140022630
-    // and 0x1400268CA). Single-player names such as "acr" take the redirect path
-    // too, and an attachment variant can point at a different slot than the
-    // entry the client table handed us - a hybrid optic is exactly that case.
-    const int redirectByte =
-        *reinterpret_cast<const unsigned char*>(static_cast<const char*>(def) + kRedirectIndex);
-    const bool mpName = name != nullptr && std::strncmp(name, "iw5_", 4) == 0;
-    if (!mpName && redirectByte > 0 && redirectByte < kMaxClients && defs[redirectByte])
-    {
-        void* redirected = defs[redirectByte];
-        char* redirectedName = *reinterpret_cast<char**>(redirected);
-        // Slot 0 is "none" and some entries are placeholders; following those
-        // would replace a real weapon with nothing.
-        if (IsWeaponName(redirectedName) && std::strcmp(redirectedName, "none") != 0 &&
-            std::strcmp(redirectedName, "defaultweapon") != 0)
+        for (int i = 0; i < kMaxWeapons; ++i)
         {
-            redirect = redirectByte;
-            index = redirectByte;
-            def = redirected;
-            name = redirectedName;
+            if (IsTracked(i))
+                ApplyToIndex(i, strengths, logging);
         }
     }
+    wasCoop = isCoop;
 
-    if (!IsWeaponName(name))
+    const int index = weaponId & 0xFF;
+    if (index >= kMaxWeapons)
         return;
+    ApplyToIndex(index, strengths, logging);
 
-    void* weaponDef = *reinterpret_cast<void* const*>(static_cast<char*>(def) + kWeaponDefPointer);
-    if (!weaponDef)
+    const void* def = reinterpret_cast<void**>(ImageBase() + kWeaponDefArray)[index];
+    const char* name = def ? *reinterpret_cast<const char* const*>(def) : nullptr;
+    if (!name)
         return;
-
-    ApplyToTarget(weaponDef, name, "def", true, strengths, logging);
-
-    // The gameplay readers use the state table, which may be a separate copy.
-    void* state = states[index];
-    if (state && state != weaponDef)
-        ApplyToTarget(state, name, "state", false, strengths, logging);
-
-    // What the engine holds for this slot right now. An attachment or optic that
-    // resolves somewhere else shows up as a different pointer here, so a report
-    // like "the hybrid sight ignores the spread" can be read instead of guessed.
-    if (logging)
-    {
-        static ULONGLONG nextWatch = 0;
-        const ULONGLONG now = GetTickCount64();
-        if (now >= nextWatch)
-        {
-            nextWatch = now + 2000;
-            void* target = state ? state : weaponDef;
-            const auto read = [target](size_t offset)
-            {
-                float value = 0.0f;
-                std::memcpy(&value, static_cast<const char*>(target) + offset, sizeof(value));
-                return value;
-            };
-            LogF(L"weapon: watch raw %p %S byte %d redirect %d slot %d def %p %S state %p stand %.2f/%.2f fire add %.2f aimed %.2f kick %.2f/%.2f",
-                 rawDef, rawName ? rawName : "(null)", redirectByte, redirect, index, weaponDef, name, state,
-                 read(0x58C), read(0x598), read(0x5A8), read(0x764), read(0x72C), read(0x770));
-        }
-    }
+    const int alt = AltIndex(def, name);
+    if (alt > 0 && alt != index)
+        ApplyToIndex(alt, strengths, logging);
 }
 
 void weapon::Update(const ModSettings& settings)

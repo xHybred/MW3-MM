@@ -33,7 +33,7 @@ std::atomic<bool> g_frameTime{false};
 // Frame timing window, kept to report how expensive the frame actually is
 // rather than how many screenshots were skipped.
 ULONGLONG g_frameWindowStart = 0;
-ULONGLONG g_lastFrameAt = 0;
+LONGLONG g_lastFrameAt = 0;
 unsigned g_frameCount = 0;
 float g_worstFrameMs = 0.0f;
 
@@ -42,13 +42,22 @@ using CreateDeviceFn = HRESULT(__stdcall*)(IDirect3D9*, UINT, D3DDEVTYPE, HWND, 
                                            D3DPRESENT_PARAMETERS*, IDirect3DDevice9**);
 using SwapPresentFn = HRESULT(__stdcall*)(IDirect3DSwapChain9*, const RECT*, const RECT*, HWND,
                                           const RGNDATA*, DWORD);
+using ResetFn = HRESULT(__stdcall*)(IDirect3DDevice9*, D3DPRESENT_PARAMETERS*);
 
 Direct3DCreate9Fn g_create9Original = nullptr;
 CreateDeviceFn g_createDeviceOriginal = nullptr;
 SwapPresentFn g_swapPresentOriginal = nullptr;
+ResetFn g_resetOriginal = nullptr;
+std::atomic<bool> g_ready{false};
 
-IDirect3DDevice9* g_device = nullptr;
+// Direct3D refuses to reset or recreate a device while a state block is alive,
+// so it only exists while the crosshair is on screen.
 IDirect3DStateBlock9* g_block = nullptr;
+
+void ReleaseBlock() {
+    if (g_block) g_block->Release();
+    g_block = nullptr;
+}
 
 struct Vertex {
     float x, y, z, rhw;
@@ -205,9 +214,9 @@ void ApplyDrawState(IDirect3DDevice9* device) {
     device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 }
 
-void DrawOverlay(IDirect3DDevice9* device) {
-    if (!g_enabled.load(std::memory_order_relaxed)) return;
-    if (g_style.load(std::memory_order_relaxed) == 0) return;
+bool ShouldDraw() {
+    if (!g_enabled.load(std::memory_order_relaxed)) return false;
+    if (g_style.load(std::memory_order_relaxed) == 0) return false;
 
     const ULONGLONG now = GetTickCount64();
     const ULONGLONG drew = g_engineDrewAt.load(std::memory_order_relaxed);
@@ -215,7 +224,19 @@ void DrawOverlay(IDirect3DDevice9* device) {
     const bool engineDrew = drew != 0 && now - drew <= 250;
     const bool gameplay = g_alwaysShow.load(std::memory_order_relaxed) && alive != 0 &&
                           now - alive <= 250;
-    if (!engineDrew && !gameplay) return;
+    return engineDrew || gameplay;
+}
+
+void DrawOverlay(IDirect3DSwapChain9* chain) {
+    if (!ShouldDraw()) {
+        ReleaseBlock();
+        return;
+    }
+
+    // Asked for each time: a video restart replaces the device.
+    IDirect3DDevice9* device = nullptr;
+    if (FAILED(chain->GetDevice(&device)) || !device) return;
+    device->Release();
 
     D3DVIEWPORT9 vp{};
     if (FAILED(device->GetViewport(&vp)) || vp.Width == 0 || vp.Height == 0) return;
@@ -236,17 +257,23 @@ void DrawOverlay(IDirect3DDevice9* device) {
 void SampleFrameTime() {
     if (!g_frameTime.load(std::memory_order_relaxed)) {
         g_frameWindowStart = 0;
+        g_lastFrameAt = 0;
         g_frameCount = 0;
         g_worstFrameMs = 0.0f;
         return;
     }
 
     const ULONGLONG now = GetTickCount64();
+    LARGE_INTEGER ticks{};
+    LARGE_INTEGER frequency{};
+    QueryPerformanceCounter(&ticks);
+    QueryPerformanceFrequency(&frequency);
     if (g_lastFrameAt != 0) {
-        const float ms = static_cast<float>(now - g_lastFrameAt);
+        const float ms = static_cast<float>(ticks.QuadPart - g_lastFrameAt) * 1000.0f /
+                         static_cast<float>(frequency.QuadPart);
         if (ms > g_worstFrameMs) g_worstFrameMs = ms;
     }
-    g_lastFrameAt = now;
+    g_lastFrameAt = ticks.QuadPart;
 
     if (g_frameWindowStart == 0) {
         g_frameWindowStart = now;
@@ -271,14 +298,20 @@ void SampleFrameTime() {
 HRESULT __stdcall HookedSwapPresent(IDirect3DSwapChain9* chain, const RECT* src, const RECT* dst,
                                     HWND hwnd, const RGNDATA* dirty, DWORD flags) {
     SampleFrameTime();
-    if (g_device) {
+    if (g_ready.load(std::memory_order_relaxed)) {
         __try {
-            DrawOverlay(g_device);
+            DrawOverlay(chain);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
-            LogF(L"overlay: draw faulted");
+            g_ready.store(false, std::memory_order_relaxed);
+            LogF(L"overlay: draw faulted, custom crosshair off");
         }
     }
     return g_swapPresentOriginal(chain, src, dst, hwnd, dirty, flags);
+}
+
+HRESULT __stdcall HookedReset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params) {
+    ReleaseBlock();
+    return g_resetOriginal(device, params);
 }
 
 // ReShade and dgVoodoo both wrap d3d9 and can hand this code pointers that are
@@ -294,16 +327,16 @@ bool ReadableMemory(const void* address) {
 HRESULT __stdcall HookedCreateDevice(IDirect3D9* self, UINT adapter, D3DDEVTYPE type, HWND focus,
                                      DWORD flags, D3DPRESENT_PARAMETERS* params,
                                      IDirect3DDevice9** out) {
+    ReleaseBlock();
     const HRESULT hr = g_createDeviceOriginal(self, adapter, type, focus, flags, params, out);
     if (FAILED(hr) || out == nullptr || g_swapPresentOriginal != nullptr) return hr;
 
-    // A proxy in front of d3d9 (ReShade, dgVoodoo) can call this entry with
-    // arguments that do not match its real signature, so the result is checked
-    // and the whole probe runs guarded: a bad pointer must never take the game
+    // Runs guarded: a wrapper with an incomplete device must not take the game
     // down just because the crosshair cannot be drawn.
     IDirect3DDevice9* device = nullptr;
     IDirect3DSwapChain9* chain = nullptr;
     void* present = nullptr;
+    void* reset = nullptr;
 
     __try {
         if (reinterpret_cast<uintptr_t>(out) >= 0x10000 && ReadableMemory(out)) {
@@ -312,6 +345,7 @@ HRESULT __stdcall HookedCreateDevice(IDirect3D9* self, UINT adapter, D3DDEVTYPE 
                 device->GetSwapChain(0, &chain) == D3D_OK && chain != nullptr &&
                 ReadableMemory(chain)) {
                 present = (*reinterpret_cast<void***>(chain))[3];
+                reset = (*reinterpret_cast<void***>(device))[16];
             }
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -326,13 +360,18 @@ HRESULT __stdcall HookedCreateDevice(IDirect3D9* self, UINT adapter, D3DDEVTYPE 
         return hr;
     }
 
-    g_device = device;
-    LogF(L"overlay: device %p created", g_device);
+    LogF(L"overlay: device %p created", device);
 
     if (MH_CreateHook(present, reinterpret_cast<void*>(&HookedSwapPresent),
                       reinterpret_cast<void**>(&g_swapPresentOriginal)) == MH_OK &&
         MH_EnableHook(present) == MH_OK) {
+        g_ready.store(true, std::memory_order_relaxed);
         LogF(L"overlay: swap chain present hook installed");
+        if (MH_CreateHook(reset, reinterpret_cast<void*>(&HookedReset),
+                          reinterpret_cast<void**>(&g_resetOriginal)) != MH_OK ||
+            MH_EnableHook(reset) != MH_OK) {
+            LogF(L"overlay: reset hook failed");
+        }
     } else {
         g_swapPresentOriginal = nullptr;
         LogF(L"overlay: swap chain present hook failed");
@@ -345,12 +384,9 @@ IDirect3D9* __stdcall HookedDirect3DCreate9(UINT sdkVersion) {
     IDirect3D9* d3d9 = g_create9Original(sdkVersion);
     if (!d3d9 || g_createDeviceOriginal != nullptr) return d3d9;
 
-    // Hook the CreateDevice entry instead of swapping the object's vtable: a
-    // wrapper in front of d3d9 (dgVoodoo for the Vulkan/D3D11 route) is free to
-    // lay its vtable out the way it likes, and replacing it made the call arrive
-    // with the wrong arguments.
+    // IDirect3D9::CreateDevice.
     void** vtable = *reinterpret_cast<void***>(d3d9);
-    void* createDevice = vtable[15];
+    void* createDevice = vtable[16];
     if (MH_CreateHook(createDevice,
                       reinterpret_cast<void*>(&HookedCreateDevice),
                       reinterpret_cast<void**>(&g_createDeviceOriginal)) == MH_OK &&
@@ -364,6 +400,10 @@ IDirect3D9* __stdcall HookedDirect3DCreate9(UINT sdkVersion) {
 }
 
 }  // namespace
+
+bool Ready() {
+    return g_ready.load(std::memory_order_relaxed);
+}
 
 void MarkEngineCrosshair() {
     g_engineDrewAt.store(GetTickCount64(), std::memory_order_relaxed);

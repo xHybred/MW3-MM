@@ -12,6 +12,7 @@ namespace {
 struct Range {
     uintptr_t begin;
     size_t size;
+    bool writable;
 };
 
 bool ImageRange(uintptr_t& base, size_t& size) {
@@ -53,7 +54,9 @@ void CollectReadableRanges(std::vector<Range>& out, uintptr_t base, size_t size)
         if (usable) {
             const uintptr_t begin = regionBase > base ? regionBase : base;
             const uintptr_t stop = (regionBase + regionSize) < end ? (regionBase + regionSize) : end;
-            if (stop > begin) out.push_back({begin, static_cast<size_t>(stop - begin)});
+            const bool writable = (mbi.Protect & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE |
+                                                  PAGE_EXECUTE_WRITECOPY)) != 0;
+            if (stop > begin) out.push_back({begin, static_cast<size_t>(stop - begin), writable});
         }
 
         cursor = regionBase + regionSize;
@@ -208,6 +211,7 @@ bool FindTyped(const char* name, unsigned char wantType, float expectedReset, Dv
 
     int hits = 0;
     for (const Range& range : ranges) {
+        if (!range.writable) continue;
         for (size_t offset = 0; offset + sizeof(uintptr_t) <= range.size; offset += sizeof(uintptr_t)) {
             uintptr_t candidate = 0;
             if (!SafeReadPtr(range.begin + offset, candidate)) continue;
@@ -294,4 +298,21 @@ void WriteInt(const DvarRef& dvar, int value) {
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         LogF(L"write fault at %p", reinterpret_cast<void*>(dvar.addr));
     }
+}
+
+void ScaledDvar::Capture() {
+    const float have = ReadFloat(ref);
+    if (known && have == written) return;
+    vanilla = have;
+    written = have;
+    known = true;
+}
+
+void ScaledDvar::Apply(float factor, const wchar_t* label) {
+    Capture();
+    const float want = vanilla * factor;
+    if (fabsf(written - want) <= 0.001f) return;
+    WriteFloat(ref, want);
+    LogF(L"%s %.3f -> %.3f", label, written, want);
+    written = want;
 }

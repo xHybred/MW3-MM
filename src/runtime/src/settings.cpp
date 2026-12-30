@@ -80,6 +80,9 @@ bool LoadSettings(ModSettings& out) {
     out.logEffectiveFov = GetPrivateProfileIntW(L"Debug", L"LogEffectiveFov", 0, path.c_str()) != 0;
     out.dvarScanVerbose = GetPrivateProfileIntW(L"Debug", L"DvarScan", 0, path.c_str()) != 0;
     out.frameTimeDebug = GetPrivateProfileIntW(L"Debug", L"FrameTime", 0, path.c_str()) != 0;
+    out.coopEndOnDeath = GetPrivateProfileIntW(L"Coop", L"EndOnDeath", 0, path.c_str()) != 0;
+    out.coopSyncFix = GetPrivateProfileIntW(L"Coop", L"SyncFix", 1, path.c_str()) != 0;
+    out.networkDebug = GetPrivateProfileIntW(L"Debug", L"Network", 0, path.c_str()) != 0;
     return true;
 }
 

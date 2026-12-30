@@ -42,6 +42,9 @@ struct ModSettings {
     bool logEffectiveFov = false;
     bool dvarScanVerbose = false;
     bool frameTimeDebug = false;
+    bool coopEndOnDeath = false;
+    bool coopSyncFix = true;
+    bool networkDebug = false;
 };
 
 std::wstring SettingsPath();

@@ -31,3 +31,16 @@ float ReadFloat(const DvarRef& dvar);
 void WriteFloat(const DvarRef& dvar, float value);
 int ReadInt(const DvarRef& dvar);
 void WriteInt(const DvarRef& dvar, int value);
+
+// A float dvar the mod scales. The game changes some of these itself while a
+// level runs, so any value that is not the one written last becomes the new
+// starting point.
+struct ScaledDvar {
+    DvarRef ref;
+    float vanilla = 0.0f;
+    float written = 0.0f;
+    bool known = false;
+
+    void Capture();
+    void Apply(float factor, const wchar_t* label);
+};

@@ -4,6 +4,7 @@
 
 #include "adszoom.h"
 #include "blur.h"
+#include "coop.h"
 #include "crosshair.h"
 #include "overlay.h"
 #include "sway.h"
@@ -13,9 +14,10 @@
 #include "dvar.h"
 #include "flinch.h"
 #include "log.h"
+#include "netdiag.h"
 #include "settings.h"
 
-#define MW3MOD_VERSION "1.0.5"
+#define MW3MOD_VERSION "1.0.6"
 
 namespace {
 
@@ -32,6 +34,15 @@ struct Baseline {
     float fov = kPivotFov;
     float scale = 1.0f;
 };
+
+// What the mod wrote last, kept across levels: a dvar that still holds it says
+// nothing about the player's own value.
+struct Written {
+    bool any = false;
+    float fov = 0.0f;
+    float scale = 0.0f;
+};
+Written g_written;
 
 bool IsSinglePlayer() {
     wchar_t path[MAX_PATH]{};
@@ -53,6 +64,8 @@ void ApplySettings(const DvarRef& fovDvar, const DvarRef& scaleDvar, const ModSe
 
     const float haveFov = ReadFloat(fovDvar);
     const float haveScale = ReadFloat(scaleDvar);
+
+    g_written = {true, wantFov, wantScale};
 
     if (fabsf(haveFov - wantFov) > 0.001f) {
         WriteFloat(fovDvar, wantFov);
@@ -92,6 +105,7 @@ DWORD WINAPI ModThread(LPVOID) {
     crosshair::Install();
     overlay::Install();
     spread::Install();
+    coop::Install();
     LogF(L"hooks installed");
 
     DvarRef fovDvar;
@@ -105,13 +119,21 @@ DWORD WINAPI ModThread(LPVOID) {
     bool crosshairApplied = false;
     ULONGLONG nextCrosshairResolve = 0;
     bool loggedSettings = false;
+    ModSettings settings;
+    unsigned long long settingsTime = 0;
+    bool settingsRead = false;
 
     // cg_* dvars only exist once a level is running, so keep looking for the
     // whole session instead of giving up on the frontend.
     for (;;) {
-        ModSettings settings;
-        const bool loaded = LoadSettings(settings);
-        if (!loaded) settings = ModSettings{};
+        const unsigned long long writeTime = FileWriteTime(SettingsPath());
+        bool loaded = true;
+        if (!settingsRead || writeTime != settingsTime) {
+            settingsRead = true;
+            settingsTime = writeTime;
+            settings = ModSettings{};
+            loaded = LoadSettings(settings);
+        }
         if (!loggedSettings) {
             LogF(L"settings %s: %s", loaded ? L"loaded" : L"missing", SettingsPath().c_str());
             LogF(L"settings fov=%.2f affected=%d aim=%d/%.2f flinch=%d/%.2f blur=%d/%.2f recoil=%d/%.2f sway=%d/%.2f spread=%d/%.2f/%.2f/%.2f viewmodel=%d/%.2f/%.2f/%.2f crosshair=%d/%.2f/%.2f/style=%d",
@@ -143,6 +165,8 @@ DWORD WINAPI ModThread(LPVOID) {
         overlay::Update(settings);
         weapon::Update(settings);
         spread::Update(settings);
+        coop::Update(settings);
+        netdiag::Tick(settings);
 
         // The flinch dvars exist from startup, so they resolve before a level
         // is anywhere near loaded and survive the level changes below.
@@ -191,15 +215,17 @@ DWORD WINAPI ModThread(LPVOID) {
             }
             fovDvar = DvarRef{};
             scaleDvar = DvarRef{};
-            baseline = Baseline{};
+            baseline.captured = false;
 
             const ULONGLONG now = GetTickCount64();
             if (now >= nextResolve) {
                 nextResolve = now + 2000;
                 resolved = ResolveDvars(fovDvar, scaleDvar);
                 if (resolved) {
-                    baseline.fov = ReadFloat(fovDvar);
-                    baseline.scale = ReadFloat(scaleDvar);
+                    const float fov = ReadFloat(fovDvar);
+                    const float scale = ReadFloat(scaleDvar);
+                    if (!g_written.any || fov != g_written.fov) baseline.fov = fov;
+                    if (!g_written.any || scale != g_written.scale) baseline.scale = scale;
                     baseline.captured = true;
                     LogF(L"baseline cg_fov %.3f, cg_fovScale %.3f", baseline.fov, baseline.scale);
                 }

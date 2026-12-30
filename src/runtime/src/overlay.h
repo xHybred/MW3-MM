@@ -11,6 +11,9 @@ bool Install();
 
 void Update(const ModSettings& settings);
 
+// False when there is no device to draw on. The game's own crosshair has to stay then.
+bool Ready();
+
 // Called from the engine's crosshair drawer, so the overlay only appears when
 // the game itself would have drawn one (not over menus or a paused screen).
 void MarkEngineCrosshair();

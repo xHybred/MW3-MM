@@ -8,6 +8,7 @@
 #include <cstring>
 #include <intrin.h>
 
+#include "coop.h"
 #include "log.h"
 #include "overlay.h"
 #include "settings.h"
@@ -113,7 +114,7 @@ namespace
 
         float result = vanilla;
         bool scaled = false;
-        if (g_enabled.load(std::memory_order_relaxed))
+        if (g_enabled.load(std::memory_order_relaxed) && !coop::InMatch())
         {
             const float strength = std::clamp(1.0f - g_aim.load(std::memory_order_relaxed), 0.0f, 1.0f);
             if (strength < 0.999f)

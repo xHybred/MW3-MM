@@ -182,32 +182,22 @@ void __fastcall HookedCrosshairBarDraw(int client, int style, bool flag, const f
                                        void* d, void* e, void* f, void* g) {
     overlay::MarkEngineCrosshair();
     if (colour != nullptr) overlay::SetColor(colour[0], colour[1], colour[2], colour[3]);
-    if (g_style.load(std::memory_order_relaxed) != 0) return;
+    if (g_style.load(std::memory_order_relaxed) != 0 && overlay::Ready()) return;
     g_barDrawOriginal(client, style, flag, colour, d, e, f, g);
 }
 
 struct Vanilla {
-    float alpha = 1.0f;
-    float alphaMin = 0.5f;
     int draw = 1;
     int dynamic = 0;
 };
 
-DvarRef g_alpha;
-DvarRef g_alphaMin;
+ScaledDvar g_alpha;
+ScaledDvar g_alphaMin;
 DvarRef g_draw;
 DvarRef g_dynamic;
 DvarRef g_vertical;
 Vanilla g_vanilla{};
 bool g_resolved = false;
-
-void PushFloat(const DvarRef& dvar, float vanilla, float factor, const wchar_t* label) {
-    const float want = vanilla * factor;
-    const float have = ReadFloat(dvar);
-    if (fabsf(have - want) <= 0.001f) return;
-    WriteFloat(dvar, want);
-    LogF(L"%s %.3f -> %.3f", label, have, want);
-}
 
 void PushInt(const DvarRef& dvar, int want, const wchar_t* label) {
     const int have = ReadInt(dvar);
@@ -267,20 +257,26 @@ bool Install() {
 
 bool Resolve() {
     if (!FindDvarTyped("cg_drawCrosshair", 0, g_draw)) return false;
-    if (!FindDvar("cg_crosshairAlpha", g_alpha)) return false;
-    if (!FindDvar("cg_crosshairAlphaMin", g_alphaMin)) return false;
+    if (!FindDvar("cg_crosshairAlpha", g_alpha.ref)) return false;
+    if (!FindDvar("cg_crosshairAlphaMin", g_alphaMin.ref)) return false;
     if (!FindDvarTyped("cg_crosshairDynamic", 0, g_dynamic)) return false;
     // Not fatal: only the custom styles use it.
     g_vertical = DvarRef{};
     FindDvar("cg_crosshairVerticalOffset", g_vertical);
 
-    g_vanilla.alpha = ReadFloat(g_alpha);
-    g_vanilla.alphaMin = ReadFloat(g_alphaMin);
-    g_vanilla.draw = ReadInt(g_draw);
-    g_vanilla.dynamic = ReadInt(g_dynamic);
+    g_alpha.Capture();
+    g_alphaMin.Capture();
+    // The first level has the player's own values; later ones may still hold
+    // what was written here.
+    static bool captured = false;
+    if (!captured) {
+        captured = true;
+        g_vanilla.draw = ReadInt(g_draw);
+        g_vanilla.dynamic = ReadInt(g_dynamic);
+    }
     g_resolved = true;
 
-    LogF(L"crosshair: alpha %.2f/%.2f, draw %d, dynamic %d", g_vanilla.alpha, g_vanilla.alphaMin,
+    LogF(L"crosshair: alpha %.2f/%.2f, draw %d, dynamic %d", g_alpha.vanilla, g_alphaMin.vanilla,
          g_vanilla.draw, g_vanilla.dynamic);
     return true;
 }
@@ -288,11 +284,11 @@ bool Resolve() {
 bool Valid() {
     if (!g_resolved) return false;
 
-    if (!StillValid(g_draw, "cg_drawCrosshair") || !StillValid(g_alpha, "cg_crosshairAlpha") ||
-        !StillValid(g_alphaMin, "cg_crosshairAlphaMin") || !StillValid(g_dynamic, "cg_crosshairDynamic")) {
+    if (!StillValid(g_draw, "cg_drawCrosshair") || !StillValid(g_alpha.ref, "cg_crosshairAlpha") ||
+        !StillValid(g_alphaMin.ref, "cg_crosshairAlphaMin") || !StillValid(g_dynamic, "cg_crosshairDynamic")) {
         g_resolved = false;
-        g_alpha = DvarRef{};
-        g_alphaMin = DvarRef{};
+        g_alpha.ref = DvarRef{};
+        g_alphaMin.ref = DvarRef{};
         g_draw = DvarRef{};
         g_dynamic = DvarRef{};
         return false;
@@ -303,8 +299,8 @@ bool Valid() {
 void Apply(const ModSettings& settings) {
     if (!Valid()) return;
     PushInt(g_draw, settings.crosshairShow ? 1 : 0, L"cg_drawCrosshair");
-    PushFloat(g_alpha, g_vanilla.alpha, settings.crosshairOpacity, L"cg_crosshairAlpha");
-    PushFloat(g_alphaMin, g_vanilla.alphaMin, settings.crosshairOpacity, L"cg_crosshairAlphaMin");
+    g_alpha.Apply(settings.crosshairOpacity, L"cg_crosshairAlpha");
+    g_alphaMin.Apply(settings.crosshairOpacity, L"cg_crosshairAlphaMin");
     PushInt(g_dynamic, settings.crosshairDynamic ? 1 : 0, L"cg_crosshairDynamic");
     if (g_vertical.valid()) overlay::SetVerticalOffset(ReadFloat(g_vertical));
 }
@@ -312,8 +308,8 @@ void Apply(const ModSettings& settings) {
 void Restore() {
     if (!Valid()) return;
     PushInt(g_draw, g_vanilla.draw, L"cg_drawCrosshair");
-    PushFloat(g_alpha, g_vanilla.alpha, 1.0f, L"cg_crosshairAlpha");
-    PushFloat(g_alphaMin, g_vanilla.alphaMin, 1.0f, L"cg_crosshairAlphaMin");
+    g_alpha.Apply(1.0f, L"cg_crosshairAlpha");
+    g_alphaMin.Apply(1.0f, L"cg_crosshairAlphaMin");
     PushInt(g_dynamic, g_vanilla.dynamic, L"cg_crosshairDynamic");
 }
 

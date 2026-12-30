@@ -8,6 +8,7 @@ add_library(mw3mod SHARED
     src/dllmain.cpp
     src/adszoom.cpp
     src/blur.cpp
+    src/coop.cpp
     src/crosshair.cpp
     src/overlay.cpp
     src/sway.cpp
@@ -17,6 +18,7 @@ add_library(mw3mod SHARED
     src/dvar.cpp
     src/flinch.cpp
     src/log.cpp
+    src/netdiag.cpp
     src/settings.cpp
     src/proxy.cpp
     third_party/minhook/src/buffer.c
@@ -37,7 +39,7 @@ target_compile_definitions(mw3mod PRIVATE
 
 set_target_properties(mw3mod PROPERTIES OUTPUT_NAME "MW3Mod")
 
-target_link_libraries(mw3mod PRIVATE kernel32 user32)
+target_link_libraries(mw3mod PRIVATE kernel32 user32 ws2_32)
 
 if(MSVC)
     target_compile_options(mw3mod PRIVATE /W4 /permissive- /EHsc)
