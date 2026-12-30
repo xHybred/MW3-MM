@@ -13,11 +13,19 @@
     <Platforms>x64</Platforms>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+
+  <!-- Compiled ahead of time, so the window opens sooner. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\AppIcon.ico" />
+    <Resource Include="Assets\Shots\*.jpg" />
   </ItemGroup>
 
   <ItemGroup>

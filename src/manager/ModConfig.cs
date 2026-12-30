@@ -33,6 +33,7 @@ public sealed class ModConfig
     public bool SpreadDebug { get; set; }
     public bool ViewmodelDebug { get; set; }
     public bool FrameTimeDebug { get; set; }
+    public bool NetworkDebug { get; set; }
 
     public bool SwayEnabled { get; set; } = true;
     public float SwayStrength { get; set; } = 1.0f;
@@ -55,6 +56,9 @@ public sealed class ModConfig
     public bool CrosshairDebug { get; set; }
     public bool SkipIntro { get; set; }
     public bool CheckOnLaunch { get; set; } = true;
+    public string? GameDir { get; set; }
+    public bool CoopEndOnDeath { get; set; }
+    public bool CoopSyncFix { get; set; } = true;
     public bool LogEffectiveFov { get; set; }
     public bool DvarScan { get; set; }
 
@@ -95,6 +99,39 @@ public sealed class ModConfig
         CrosshairStyle = other.CrosshairStyle;
     }
 
+    /// <summary>A copy of the values a preset owns.</summary>
+    public ModConfig Copy()
+    {
+        var copy = new ModConfig();
+        copy.CopyFeatureValuesFrom(this);
+        return copy;
+    }
+
+    /// <summary>
+    /// The manager has no master switches: stock values are the off state. An
+    /// ini with one of them off is turned into the stock values it stood for.
+    /// </summary>
+    public void DropOldSwitches()
+    {
+        if (!Enabled) Fov = 65f;
+        if (!FlinchEnabled) FlinchStrength = 1f;
+        if (!BlurEnabled) BlurStrength = 0f;
+        if (!RecoilEnabled) RecoilStrength = 1f;
+        if (!SwayEnabled) SwayStrength = 1f;
+        if (!SpreadEnabled) SpreadAccuracy = SpreadAimAccuracy = SpreadBloom = 0f;
+        if (!ViewmodelEnabled) ViewmodelX = ViewmodelY = ViewmodelZ = 0f;
+        if (!CrosshairEnabled)
+        {
+            CrosshairSize = CrosshairOpacity = 1f;
+            CrosshairStyle = 0;
+            CrosshairShow = true;
+            CrosshairAlwaysShow = CrosshairDynamic = false;
+        }
+
+        Enabled = FlinchEnabled = BlurEnabled = RecoilEnabled = SwayEnabled = true;
+        SpreadEnabled = ViewmodelEnabled = CrosshairEnabled = true;
+    }
+
     /// <summary>True when every value a preset sets still matches this config.</summary>
     public bool MatchesFeatureValues(ModConfig other)
     {
@@ -129,7 +166,10 @@ public sealed class ModConfig
                CrosshairStyle == other.CrosshairStyle;
     }
 
-    public static string DataDir =>
+    public static string DataDir { get; } =
+#if DEBUG
+        Environment.GetEnvironmentVariable("MW3MOD_DATA") ??
+#endif
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MW3Mod");
 
     public static string SettingsPath => Path.Combine(DataDir, "settings.ini");
@@ -306,6 +346,18 @@ public sealed class ModConfig
                 if (key.ToLowerInvariant() == "checkonlaunch")
                     config.CheckOnLaunch = ParseBool(value, config.CheckOnLaunch);
             }
+            else if (section.Equals("Game", StringComparison.OrdinalIgnoreCase))
+            {
+                if (key.Equals("Folder", StringComparison.OrdinalIgnoreCase) && value.Length > 0) config.GameDir = value;
+            }
+            else if (section.Equals("Coop", StringComparison.OrdinalIgnoreCase))
+            {
+                switch (key.ToLowerInvariant())
+                {
+                    case "endondeath": config.CoopEndOnDeath = ParseBool(value, config.CoopEndOnDeath); break;
+                    case "syncfix": config.CoopSyncFix = ParseBool(value, config.CoopSyncFix); break;
+                }
+            }
             else if (section.Equals("Debug", StringComparison.OrdinalIgnoreCase))
             {
                 switch (key.ToLowerInvariant())
@@ -319,6 +371,7 @@ public sealed class ModConfig
                     case "viewmodel": config.ViewmodelDebug = ParseBool(value, config.ViewmodelDebug); break;
                     case "crosshair": config.CrosshairDebug = ParseBool(value, config.CrosshairDebug); break;
                     case "frametime": config.FrameTimeDebug = ParseBool(value, config.FrameTimeDebug); break;
+                    case "network": config.NetworkDebug = ParseBool(value, config.NetworkDebug); break;
                 }
             }
         }
@@ -381,11 +434,18 @@ public sealed class ModConfig
             $"AlwaysShow={(CrosshairAlwaysShow ? 1 : 0)}",
             $"Style={CrosshairStyle}",
             "",
+            "[Coop]",
+            $"EndOnDeath={(CoopEndOnDeath ? 1 : 0)}",
+            $"SyncFix={(CoopSyncFix ? 1 : 0)}",
+            "",
             "[Startup]",
             $"SkipIntro={(SkipIntro ? 1 : 0)}",
             "",
             "[Update]",
             $"CheckOnLaunch={(CheckOnLaunch ? 1 : 0)}",
+            "",
+            "[Game]",
+            "Folder=" + GameDir,
             "",
             "[Debug]",
             $"LogEffectiveFov={(LogEffectiveFov ? 1 : 0)}",
@@ -397,6 +457,7 @@ public sealed class ModConfig
             $"Viewmodel={(ViewmodelDebug ? 1 : 0)}",
             $"Crosshair={(CrosshairDebug ? 1 : 0)}",
             $"FrameTime={(FrameTimeDebug ? 1 : 0)}",
+            $"Network={(NetworkDebug ? 1 : 0)}",
             "",
         });
 

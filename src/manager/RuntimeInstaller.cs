@@ -253,6 +253,53 @@ public static class RuntimeInstaller
         return true;
     }
 
+    /// <summary>Which wrapper a DLL is, whatever it is called.</summary>
+    public static D3d9Owner Identify(string path)
+    {
+        var probe = Probe(path);
+        return probe.Dxvk ? D3d9Owner.Dxvk
+            : probe.DgVoodoo ? D3d9Owner.DgVoodoo
+            : probe.ReShade ? D3d9Owner.ReShade
+            : D3d9Owner.SomethingElse;
+    }
+
+    /// <summary>
+    /// Swaps the wrapper in d3d9.dll for another one, or for none when
+    /// <paramref name="dll"/> is null. The old one comes back if the swap fails.
+    /// </summary>
+    public static void ReplaceRenderer(string gameDir, string? dll, string? conf)
+    {
+        string slot = Path.Combine(gameDir, D3d9Name);
+        string slotConf = Path.Combine(gameDir, DgVoodooConfName);
+        var old = Owner(gameDir);
+        var wanted = dll is null ? D3d9Owner.Nobody : Identify(dll);
+
+        if (dll is not null && wanted != D3d9Owner.Dxvk && wanted != D3d9Owner.DgVoodoo)
+            throw new InvalidOperationException("That file isn't DXVK or dgVoodoo.");
+        if (wanted == D3d9Owner.Dxvk && InstalledMode(gameDir) != ReShadeMode.None)
+            throw new InvalidOperationException("Remove ReShade before switching to Vulkan.");
+        if (old == D3d9Owner.SomethingElse)
+            throw new InvalidOperationException("d3d9.dll in the game folder belongs to another program.");
+
+        bool swap = old is D3d9Owner.Dxvk or D3d9Owner.DgVoodoo && old != wanted;
+        byte[]? oldDll = swap ? File.ReadAllBytes(slot) : null;
+        byte[]? oldConf = swap && File.Exists(slotConf) ? File.ReadAllBytes(slotConf) : null;
+        try
+        {
+            if (swap && old == D3d9Owner.Dxvk) RemoveDxvk(gameDir);
+            if (swap && old == D3d9Owner.DgVoodoo) RemoveD3d11(gameDir);
+            if (wanted == D3d9Owner.Dxvk) InstallDxvk(gameDir, dll!);
+            if (wanted == D3d9Owner.DgVoodoo) InstallD3d11(gameDir, dll!, conf);
+        }
+        catch when (oldDll is not null)
+        {
+            File.WriteAllBytes(slot, oldDll);
+            if (oldConf is not null) File.WriteAllBytes(slotConf, oldConf);
+            Probed.Clear();
+            throw;
+        }
+    }
+
     public static string ReShadeAssetsDir =>
         Path.Combine(AppContext.BaseDirectory, "Assets", "ReShade");
 
@@ -292,9 +339,9 @@ public static class RuntimeInstaller
 
         var owner = Owner(gameDir);
         if (owner == D3d9Owner.Dxvk)
-            return "DXVK and ReShade cannot share d3d9.dll. Remove DXVK first.";
+            return "Switch away from Vulkan to use ReShade.";
         if (owner == D3d9Owner.SomethingElse)
-            return "d3d9.dll is taken by another program. Remove it first.";
+            return "Another program's d3d9.dll is in the game folder. Remove it first.";
 
         if (owner == D3d9Owner.DgVoodoo)
         {
@@ -485,7 +532,25 @@ public static class RuntimeInstaller
         return match.Success ? match.Groups[1].Value : null;
     }
 
+    // The status timer asks every second, so the file is only read when it changes.
+    private static readonly Dictionary<string, (long Length, DateTime Written, string? Version)> Versions = [];
+
     private static string? ReadVersionString(string path, string prefix)
+    {
+        var file = new FileInfo(path);
+        if (file.Exists && Versions.TryGetValue(path, out var known) &&
+            known.Length == file.Length && known.Written == file.LastWriteTimeUtc)
+        {
+            return known.Version;
+        }
+
+        string? version = FindVersionString(path, prefix);
+        // No version can also mean the file was locked for a moment.
+        if (file.Exists && version is not null) Versions[path] = (file.Length, file.LastWriteTimeUtc, version);
+        return version;
+    }
+
+    private static string? FindVersionString(string path, string prefix)
     {
         try
         {

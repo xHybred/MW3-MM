@@ -1,0 +1,36 @@
+<local:PageBase x:Class="MW3ModManager.HomePage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:local="clr-namespace:MW3ModManager" SizeChanged="Page_SizeChanged">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="0,0,0,28">
+            <Grid x:Name="Hero" Height="316">
+                <Border CornerRadius="14" RenderOptions.BitmapScalingMode="HighQuality">
+                    <Border.Background>
+                        <ImageBrush ImageSource="/Assets/Shots/street.jpg" Stretch="UniformToFill" />
+                    </Border.Background>
+                </Border>
+                <Border CornerRadius="14">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#F20B0D0C" Offset="0" />
+                            <GradientStop Color="#C80B0D0C" Offset="0.28" />
+                            <GradientStop Color="#000B0D0C" Offset="0.6" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <StackPanel Width="330" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="32,0,0,0">
+                        <TextBlock x:Name="TitleText" Style="{StaticResource PageTitle}" FontSize="32" TextWrapping="Wrap" />
+                        <TextBlock x:Name="DetailText" Style="{StaticResource Desc}" FontSize="13.5" LineHeight="20" Foreground="#C6CEC8" Margin="0,8,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                            <Button x:Name="MainButton" Style="{StaticResource Primary}" Padding="22,10" FontSize="14" Click="Main_Click" />
+                            <Button x:Name="SecondButton" Content="Play" Margin="10,0,0,0" Padding="20,10" FontSize="14" Click="Second_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TextBlock Style="{StaticResource GroupTitle}" Text="Presets" />
+            <UniformGrid x:Name="PresetGrid" Columns="4" Margin="-6,0" />
+        </StackPanel>
+    </ScrollViewer>
+</local:PageBase>

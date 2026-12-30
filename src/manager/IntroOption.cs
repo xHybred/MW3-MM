@@ -17,9 +17,16 @@ public static class IntroOption
         string? path = ConfigPath(gameDir);
         if (path is null || !File.Exists(path)) return false;
 
-        foreach (string line in File.ReadAllLines(path))
+        try
         {
-            if (TryParse(line, out bool play)) return !play;
+            foreach (string line in File.ReadLines(path))
+            {
+                if (TryParse(line, out bool play)) return !play;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn("Couldn't read the intro setting: " + ex.Message);
         }
         return false;
     }

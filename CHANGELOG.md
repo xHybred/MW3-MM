@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.6
+
+- New look, logo and layout.
+- Added Undo after picking a preset. Choosing Custom brings your own values back.
+- Added a Play button.
+- Fixed Survival co-op going out of sync when either player runs above 60 FPS. Both players need this version.
+- The spread sliders no longer apply in co-op.
+- Added an End match on death option to the Co-op page. It closes your game once the match is over for you, so the host isn't left with a ghost teammate.
+- Recoil, sway, spread and muzzle flash settings now also apply to weapons with attachments, and keep working after a level change.
+- Fixed FOV, flinch and crosshair opacity not going back to your own values after a level change.
+- Fixed the custom crosshair often not showing up, and not working with Direct3D 11.
+- Fix connection now tells you when it fails, and Check spots a second router.
+- The game folder you pick is remembered.
+- Added the `[Coop] SyncFix` setting.
+
 ## 1.0.5
 
 - Added a Co-op tuning card under Setup. It writes `r_vsync`, `cl_maxpackets`, `cl_packetdup` and a 60 or 120 FPS `com_maxfps` into `players2\config.cfg`.

@@ -13,6 +13,7 @@ internal static class Log
     private const long MaxBytes = 4L * 1024 * 1024;
     private static readonly object Gate = new();
     private static bool _started;
+    private static StreamWriter? _writer;
 
     public static string Dir => ModConfig.LogDir;
     public static string ManagerPath => ModConfig.ManagerLogPath;
@@ -79,11 +80,15 @@ internal static class Log
         {
             try
             {
-                Directory.CreateDirectory(Dir);
-                Rotate();
-                using var stream = new FileStream(ManagerPath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-                using var writer = new StreamWriter(stream, new UTF8Encoding(false));
-                writer.Write(text);
+                if (_writer is null)
+                {
+                    Directory.CreateDirectory(Dir);
+                    Rotate();
+                    var stream = new FileStream(ManagerPath, FileMode.Append, FileAccess.Write,
+                        FileShare.ReadWrite | FileShare.Delete);
+                    _writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
+                }
+                _writer.Write(text);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

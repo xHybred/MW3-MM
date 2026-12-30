@@ -1,7 +1,7 @@
 ; Build with build-setup.ps1, or run ISCC directly after staging out\installer\app.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.5"
+  #define AppVersion "1.0.6"
 #endif
 
 #ifndef InstallPrivileges
@@ -79,4 +79,4 @@ end;
 
 [Messages]
 WelcomeLabel2=This will install [name/ver] on your computer.%n%nThe setup installs the manager. Use it to install the mod into Call of Duty: Modern Warfare 3.
-FinishedLabel=Setup has finished installing [name] on your computer.%n%nOpen MW3 Mod Manager from the Start Menu, open the Setup tab, and press Install in the Runtime row. Then set your FOV on the Aim tab.
+FinishedLabel=Setup has finished installing [name] on your computer.%n%nOpen MW3 Mod Manager from the Start Menu and press Install mod.

@@ -14,6 +14,9 @@ public static class GameLocator
 
     public static string? FindGame()
     {
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("MW3MOD_GAME") is string test) return IsGameFolder(test) ? test : null;
+#endif
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (string steam in SteamRoots())

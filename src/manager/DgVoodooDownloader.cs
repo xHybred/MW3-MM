@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
@@ -32,7 +32,7 @@ public static class DgVoodooDownloader
         if (!response.IsSuccessStatusCode)
         {
             throw new InvalidOperationException(response.StatusCode == HttpStatusCode.Forbidden
-                ? "GitHub is rate limiting this machine right now. Try again later, or use From file..."
+                ? "GitHub is limiting your downloads right now. Try again later, or pick a DLL you've already downloaded."
                 : $"GitHub returned {(int)response.StatusCode} {response.ReasonPhrase}.");
         }
 

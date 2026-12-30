@@ -1,0 +1,40 @@
+<local:PageBase x:Class="MW3ModManager.ViewPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:local="clr-namespace:MW3ModManager">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="0,0,0,28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Style="{StaticResource GroupTitle}" Text="Hipfire" Margin="2,0,0,10" />
+                <Border Style="{StaticResource PanelBox}">
+                    <local:SettingSlider x:Name="Fov" Label="Field of view" Minimum="40" Maximum="130" Step="1" Stock="65" Format="0°" Low="Narrow" High="Wide" />
+                </Border>
+
+                <TextBlock Style="{StaticResource GroupTitle}" Text="When you're hit" />
+                <Border Style="{StaticResource PanelBox}">
+                    <local:RowPanel>
+                        <local:SettingSlider x:Name="Flinch" Label="View kick" Maximum="100" Step="5" Stock="100" Low="None" High="Stock" />
+                        <local:SettingSlider x:Name="Blur" Label="Screen blur" Maximum="100" Step="5" Stock="100" Low="None" High="Stock" />
+                    </local:RowPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Style="{StaticResource GroupTitle}" Text="Aiming" Margin="2,0,0,10" />
+                <Border Style="{StaticResource PanelBox}">
+                    <local:RowPanel>
+                        <CheckBox x:Name="Scale" Style="{StaticResource ToggleRow}" Content="Widen aiming with your FOV" />
+                        <CheckBox x:Name="Custom" Style="{StaticResource ToggleRow}" Content="Custom aiming zoom" />
+                        <local:SettingSlider x:Name="Zoom" Label="Zoom" Minimum="100" Maximum="135" Step="1" Low="Wider" High="Closer" />
+                        <CheckBox x:Name="Flat" Style="{StaticResource ToggleRow}" Content="Same zoom on every weapon"
+                                  Tag="Scopes zoom no more than iron sights." />
+                    </local:RowPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</local:PageBase>

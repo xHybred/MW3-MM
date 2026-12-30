@@ -105,12 +105,7 @@ internal static class NetworkTools
             lines.Add($"Router external IP: {external}");
             var publicIp = await GetPublicAddressAsync(ct).ConfigureAwait(false);
             lines.Add($"Public IP: {publicIp ?? "unknown"}");
-            if (external is not null && publicIp is not null)
-            {
-                lines.Add(external.Equals(publicIp, StringComparison.OrdinalIgnoreCase)
-                    ? "CGNAT: no (router address matches the public address)"
-                    : "CGNAT: likely (router address differs from the public address)");
-            }
+            if (NatLine(external, publicIp) is string nat) lines.Add(nat);
         }
         catch (Exception ex) when (IsNetworkError(ex))
         {
@@ -167,31 +162,24 @@ internal static class NetworkTools
         lines.Add($"UPnP: {gateway.ServiceType}");
         string? external = null;
         string? publicIp = null;
-        var cgnat = false;
+        var blocked = false;
         try
         {
             external = await GetExternalAddressAsync(gateway, ct).ConfigureAwait(false);
             lines.Add($"Router external IP: {external ?? "unknown"}");
             publicIp = await GetPublicAddressAsync(ct).ConfigureAwait(false);
             lines.Add($"Public IP: {publicIp ?? "unknown"}");
-            cgnat = external is not null && IPAddress.TryParse(external, out var externalAddress) && IsPrivateAddress(externalAddress);
-            if (cgnat)
-            {
-                lines.Add("CGNAT warning: the router's WAN address is private, so this connection is behind another NAT.");
-            }
-            else if (external is not null && publicIp is not null && !external.Equals(publicIp, StringComparison.OrdinalIgnoreCase))
-            {
-                lines.Add("CGNAT warning: the router address differs from the public address. Port forwarding may not help.");
-            }
+            blocked = external is not null && IPAddress.TryParse(external, out var externalAddress) && IsPrivateAddress(externalAddress);
+            if (NatLine(external, publicIp) is string nat) lines.Add(nat);
         }
         catch (Exception ex) when (IsNetworkError(ex))
         {
             lines.Add("Public address check: " + ex.Message);
         }
 
-        if (cgnat)
+        if (blocked)
         {
-            lines.Add("Port mappings: skipped. Port forwarding on this router cannot be reached from the internet while it is behind CGNAT.");
+            lines.Add("Port mappings: skipped. Ports opened on this router can't be reached from the internet.");
             lines.Add("Use a relay/VPN or ask the ISP for a public IP. If the other player has a public path, let them host.");
             return string.Join(Environment.NewLine, lines);
         }
@@ -244,6 +232,20 @@ internal static class NetworkTools
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint GetShortPathName(string longPath, StringBuilder shortPath, uint size);
+
+    private static string? NatLine(string? external, string? publicIp)
+    {
+        if (external is null) return null;
+        if (IPAddress.TryParse(external, out var address) && IsPrivateAddress(address) && !IsCarrierAddress(address))
+            return "Double NAT: likely";
+        if (publicIp is null) return null;
+        return external.Equals(publicIp, StringComparison.OrdinalIgnoreCase)
+            ? "CGNAT: no (router address matches the public address)"
+            : "CGNAT: likely";
+    }
+
+    private static bool IsCarrierAddress(IPAddress address) =>
+        address.GetAddressBytes() is [100, >= 64 and <= 127, _, _];
 
     private static bool IsPrivateAddress(IPAddress address)
     {

@@ -1,0 +1,47 @@
+<local:PageBase x:Class="MW3ModManager.SettingsPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:local="clr-namespace:MW3ModManager">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="0,0,0,28">
+            <Border Style="{StaticResource PanelBox}">
+                <local:RowPanel>
+                    <HeaderedContentControl x:Name="ModRow" Style="{StaticResource Row}" Header="Mod">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="RemoveButton" Content="Remove" Click="Remove_Click" />
+                            <Button x:Name="InstallButton" Content="Install" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="Install_Click" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+                    <HeaderedContentControl x:Name="FolderRow" Style="{StaticResource Row}" Header="Game folder">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="OpenGameButton" Content="Open" Click="OpenGame_Click" />
+                            <Button Content="Change..." Margin="8,0,0,0" Click="Folder_Click" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+                    <CheckBox x:Name="Intro" Style="{StaticResource ToggleRow}" Content="Skip intro"
+                              Tag="Starts the game at the main menu." />
+                </local:RowPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource GroupTitle}" Text="Manager" />
+            <Border Style="{StaticResource PanelBox}">
+                <local:RowPanel>
+                    <HeaderedContentControl x:Name="UpdateRow" Style="{StaticResource Row}">
+                        <Button x:Name="UpdateButton" Click="Update_Click" />
+                    </HeaderedContentControl>
+                    <CheckBox x:Name="Auto" Style="{StaticResource ToggleRow}" Content="Look for updates on launch" />
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Logs and settings"
+                                            Tag="Attach manager.log and runtime.log when you report a problem.">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Logs" Click="Logs_Click" />
+                            <Button Content="Settings file" Margin="8,0,0,0" Click="Data_Click" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="GitHub" Tag="Release notes, help and bug reports.">
+                        <Button Content="Open" Click="GitHub_Click" />
+                    </HeaderedContentControl>
+                </local:RowPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</local:PageBase>

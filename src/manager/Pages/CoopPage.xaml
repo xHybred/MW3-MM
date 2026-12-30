@@ -1,0 +1,50 @@
+<local:PageBase x:Class="MW3ModManager.CoopPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:local="clr-namespace:MW3ModManager">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="0,0,0,28">
+            <Border Style="{StaticResource PanelBox}">
+                <local:RowPanel>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Co-op game settings"
+                                            Tag="Turns on vsync, sends network updates more often and caps your FPS. Use the same cap as your partner.">
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="CapBox" Style="{StaticResource Dropdown}" Width="104" AutomationProperties.Name="FPS cap">
+                                <ComboBoxItem Content="60 FPS" />
+                                <ComboBoxItem Content="120 FPS" />
+                            </ComboBox>
+                            <Button x:Name="ApplyButton" Content="Apply" Margin="8,0,0,0" Click="Apply_Click" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+                    <CheckBox x:Name="Lock" Style="{StaticResource ToggleRow}" Content="Lock these settings"
+                              Tag="The game can't save any of its own options while this is on." />
+                    <CheckBox x:Name="EndOnDeath" Style="{StaticResource ToggleRow}" Content="End match on death" />
+                </local:RowPanel>
+            </Border>
+            <TextBlock x:Name="ConfigText" Style="{StaticResource Desc}" Margin="2,10,0,0" />
+
+            <TextBlock Style="{StaticResource GroupTitle}" Text="Connection" />
+            <Border Style="{StaticResource PanelBox}">
+                <local:RowPanel>
+                    <HeaderedContentControl Style="{StaticResource Row}" Header="Can't connect to each other?"
+                                            Tag="Allows the game through Windows Firewall and asks your router to open its ports. Both players should run it.">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="CheckButton" Content="Check" Click="Check_Click" />
+                            <Button x:Name="FixButton" Content="Fix connection" Margin="8,0,0,0" Click="Fix_Click" />
+                        </StackPanel>
+                    </HeaderedContentControl>
+                    <StackPanel x:Name="ResultPanel" Margin="20,16" Visibility="Collapsed">
+                        <TextBlock x:Name="ResultText" TextWrapping="Wrap" LineHeight="20" />
+                        <Grid x:Name="ReportPanel" Margin="0,12,0,0">
+                            <TextBox x:Name="ReportBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12"
+                                     Foreground="{StaticResource Muted}" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+                                     Padding="12,10" MaxHeight="220" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Connection report" />
+                            <Button Content="Copy" Style="{StaticResource LinkButton}" Background="{StaticResource Raised}" HorizontalAlignment="Right"
+                                    VerticalAlignment="Top" Margin="0,6,18,0" Padding="10,4" Click="Copy_Click" />
+                        </Grid>
+                    </StackPanel>
+                </local:RowPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</local:PageBase>

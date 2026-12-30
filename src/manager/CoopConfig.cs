@@ -41,10 +41,18 @@ public static class CoopConfig
             return new State(false, false, 0, null, null, null);
 
         var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string line in File.ReadLines(path))
+        try
         {
-            if (TryParse(line, out string key, out string value))
-                values[key] = value;
+            foreach (string line in File.ReadLines(path))
+            {
+                if (TryParse(line, out string key, out string value))
+                    values[key] = value;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn("Couldn't read config.cfg: " + ex.Message);
+            return new State(false, false, 0, null, null, null);
         }
 
         values.TryGetValue("com_maxfps", out string? frameCap);

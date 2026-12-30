@@ -27,7 +27,7 @@ public static class Presets
 {
     public static Preset Default { get; } = new(
         "Default",
-        "Everything the game ships with: 65 degree hipfire, stock damage feedback, no viewmodel or crosshair changes.",
+        "The game as it shipped.",
         new ModConfig
         {
             Enabled = true,
@@ -65,7 +65,7 @@ public static class Presets
 
     public static Preset Recommended { get; } = new(
         "Recommended",
-        "A wide view with quieter damage feedback, a steadier gun and a clean crosshair.",
+        "Wider view, steadier gun, and getting hit shakes you less.",
         new ModConfig
         {
             Enabled = true,
@@ -100,7 +100,7 @@ public static class Presets
 
     public static Preset Halo { get; } = new(
         "Halo",
-        "The tuned setup with the ring crosshair: perfect hipfire, no bloom, and the gun pulled in.",
+        "Ring crosshair, perfect hipfire and the gun held closer.",
         new ModConfig
         {
             Enabled = true,
@@ -136,7 +136,7 @@ public static class Presets
 
     public static Preset Bodycam { get; } = new(
         "Bodycam",
-        "The handheld-camera look: pushed-out gun, perfect hipfire, half the sway and a small faint crosshair.",
+        "Gun pushed forward, half the sway and a small faint crosshair.",
         new ModConfig
         {
             Enabled = true,

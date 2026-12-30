@@ -1,0 +1,49 @@
+<local:PageBase x:Class="MW3ModManager.WeaponPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:local="clr-namespace:MW3ModManager">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="0,0,0,28">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel>
+                <TextBlock Style="{StaticResource GroupTitle}" Text="Accuracy" Margin="2,0,0,10" />
+                <Border Style="{StaticResource PanelBox}">
+                    <local:RowPanel>
+                        <local:SettingSlider x:Name="Hip" Label="Hipfire" Maximum="100" Step="5" Stock="0" Low="Stock" High="No spread" />
+                        <local:SettingSlider x:Name="Aim" Label="Aiming" Maximum="100" Step="5" Stock="0" Low="Stock" High="No spread" />
+                        <local:SettingSlider x:Name="Bloom" Label="Holding the trigger" Maximum="100" Step="5" Stock="0" Low="Stock" High="Never widens" />
+                    </local:RowPanel>
+                </Border>
+                <TextBlock Style="{StaticResource Desc}" Margin="2,8,0,0" Text="Co-op always uses the game's own accuracy." />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Style="{StaticResource GroupTitle}" Text="Handling" Margin="2,0,0,10" />
+                <Border Style="{StaticResource PanelBox}">
+                    <local:RowPanel>
+                        <local:SettingSlider x:Name="Recoil" Label="Gun kick" Hint="Only the gun. Your view still climbs." Maximum="100" Step="5" Stock="100" Low="None" High="Stock" />
+                        <local:SettingSlider x:Name="Sway" Label="Sway" Maximum="100" Step="1" Stock="100" Low="None" High="Stock" />
+                        <CheckBox x:Name="Flash" Style="{StaticResource ToggleRow}" Content="Hide muzzle flash and smoke" />
+                    </local:RowPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.ColumnSpan="3">
+                <TextBlock Style="{StaticResource GroupTitle}" Text="Gun position" />
+                <Border Style="{StaticResource PanelBox}">
+                    <UniformGrid Columns="3">
+                        <local:SettingSlider x:Name="Depth" Label="Distance" Minimum="-1.5" Maximum="3" Step="0.1" Stock="0" Format="0.0" Low="Closer" High="Further" />
+                        <local:SettingSlider x:Name="Side" Label="Side to side" Minimum="-3" Maximum="3" Step="0.1" Stock="0" Format="0.0" Low="Left" High="Right" />
+                        <local:SettingSlider x:Name="Rise" Label="Height" Minimum="-3" Maximum="3" Step="0.1" Stock="0" Format="0.0" Low="Lower" High="Higher" />
+                    </UniformGrid>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</local:PageBase>

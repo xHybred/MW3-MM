@@ -1,0 +1,46 @@
+<local:PageBase x:Class="MW3ModManager.GraphicsPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:local="clr-namespace:MW3ModManager">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="0,0,0,28">
+            <TextBlock Style="{StaticResource GroupTitle}" Text="Renderer" Margin="2,0,0,10" />
+            <UniformGrid Columns="3" Margin="-5,0">
+                <RadioButton x:Name="D3d9" Style="{StaticResource Tile}" Margin="5,0" Padding="16,14,16,16" Checked="Renderer_Checked" AutomationProperties.Name="Direct3D 9">
+                    <StackPanel>
+                        <TextBlock Text="Direct3D 9" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Desc}" Margin="0,4,0,0" Text="What the game comes with." />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="D3d11" Style="{StaticResource Tile}" Margin="5,0" Padding="16,14,16,16" Checked="Renderer_Checked" AutomationProperties.Name="Direct3D 11">
+                    <StackPanel>
+                        <TextBlock Text="Direct3D 11" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Desc}" Margin="0,4,0,0" Text="Runs the game through dgVoodoo 2." />
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="Vulkan" Style="{StaticResource Tile}" Margin="5,0" Padding="16,14,16,16" Checked="Renderer_Checked" AutomationProperties.Name="Vulkan">
+                    <StackPanel>
+                        <TextBlock Text="Vulkan" FontWeight="SemiBold" />
+                        <TextBlock Style="{StaticResource Desc}" Margin="0,4,0,0" Text="Runs the game through DXVK. The Steam overlay won't show, and ReShade can't be used." />
+                    </StackPanel>
+                </RadioButton>
+            </UniformGrid>
+            <Grid Margin="2,12,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="RendererText" Style="{StaticResource Desc}" VerticalAlignment="Center" />
+                <Button x:Name="FileButton" Grid.Column="1" Style="{StaticResource LinkButton}" Content="Use a downloaded DLL..." Click="File_Click" />
+                <Button x:Name="CancelButton" Grid.Column="1" Style="{StaticResource LinkButton}" Content="Cancel" Visibility="Collapsed" Click="Cancel_Click" />
+            </Grid>
+
+            <TextBlock Style="{StaticResource GroupTitle}" Text="ReShade" Margin="2,20,0,10" />
+            <Border Style="{StaticResource PanelBox}">
+                <HeaderedContentControl x:Name="ReShadeRow" Style="{StaticResource Row}">
+                    <Button x:Name="ReShadeButton" Content="Install" Click="ReShade_Click" />
+                </HeaderedContentControl>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</local:PageBase>
