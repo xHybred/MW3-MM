@@ -4,6 +4,14 @@
 
 Change the FOV, weapon feel and crosshair in Call of Duty: Modern Warfare 3 (2011), in the campaign and Survival co-op. You can move the sliders while you play.
 
+Everything I make is free. If this mod helped you, you can say thanks with a donation on [Ko-fi](https://ko-fi.com/hybred) or [Patreon](https://www.patreon.com/c/Hybred). It goes toward the hardware, tools & games I test with.
+
+<p>
+  <a href="https://ko-fi.com/hybred"><img src="docs/images/donate-kofi.png" alt="Donate $5 on Ko-fi" height="44"></a>
+  &nbsp;
+  <a href="https://www.patreon.com/c/Hybred"><img src="docs/images/donate-patreon.png" alt="Support on Patreon" height="44"></a>
+</p>
+
 ![The Weapon page](docs/images/weapon.png)
 
 ## Features
