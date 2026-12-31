@@ -66,6 +66,9 @@ internal static class Session
 
     public static event Action<string>? Problem;
 
+    /// <summary>True on the first start after an update, never on a fresh install.</summary>
+    public static bool JustUpdated { get; private set; }
+
     public static void Load()
     {
         bool firstRun = !File.Exists(ModConfig.SettingsPath);
@@ -73,7 +76,12 @@ internal static class Session
         Config.DropOldSwitches();
         SaveTimer.Tick += (_, _) => Flush();
         GameTimer.Tick += (_, _) => _ = LookForGameAsync();
-        if (firstRun) Save();
+        bool known = Version.TryParse(Config.LastVersion, out Version? last);
+        if (!known || last != UpdateService.CurrentVersion)
+        {
+            Config.LastVersion = UpdateService.CurrentVersion.ToString();
+            JustUpdated = Save() && !firstRun && (!known || last < UpdateService.CurrentVersion);
+        }
         Log.Info($"Settings: fov={Config.Fov}, aim={Config.AimZoom}, flinch={Config.FlinchStrength}, blur={Config.BlurStrength}, recoil={Config.RecoilStrength}, sway={Config.SwayStrength}, spread={Config.SpreadAccuracy}/{Config.SpreadAimAccuracy}/{Config.SpreadBloom}, crosshair={Config.CrosshairSize}/{Config.CrosshairOpacity}/{Config.CrosshairStyle}");
     }
 
@@ -200,16 +208,18 @@ internal static class Session
         Save();
     }
 
-    private static void Save()
+    private static bool Save()
     {
         try
         {
             Config.Save();
             Saved?.Invoke();
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Fail("Couldn't save your settings", ex);
+            return false;
         }
     }
 

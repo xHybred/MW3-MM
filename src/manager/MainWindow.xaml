@@ -40,7 +40,9 @@
                 <Ellipse x:Name="StatusDot" Width="8" Height="8" VerticalAlignment="Center" />
                 <TextBlock x:Name="StatusText" Style="{StaticResource Desc}" Margin="10,0,0,0" />
             </StackPanel>
-            <Button x:Name="UpdatePill" DockPanel.Dock="Bottom" Margin="0,0,0,16" Visibility="Collapsed" Click="UpdatePill_Click" />
+            <Button DockPanel.Dock="Bottom" Style="{StaticResource NavButton}" Content="Donate" Tag="{StaticResource IconHeart}"
+                    Margin="0,0,0,12" Click="Donate_Click" />
+            <Button x:Name="UpdatePill" DockPanel.Dock="Bottom" Margin="0,0,0,12" Visibility="Collapsed" Click="UpdatePill_Click" />
         </DockPanel>
 
         <Border Grid.Column="1" Background="{StaticResource Surface}" CornerRadius="14,0,0,0">
@@ -83,5 +85,22 @@
                 </Border>
             </Grid>
         </Border>
+
+        <Grid x:Name="DonateOverlay" Grid.ColumnSpan="2" Background="#B0000000" Visibility="Collapsed"
+              KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+            <Border Width="460" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Panel}"
+                    BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="14" Padding="26,22">
+                <StackPanel>
+                    <TextBlock x:Name="DonateTitle" Style="{StaticResource PageTitle}" FontSize="20" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource Desc}" FontSize="13.5" LineHeight="20" Margin="0,10,0,20"
+                               Text="Everything I make is free. If this app helped you, you can say thanks with a donation on Ko-fi or Patreon. It goes toward the hardware, tools &amp; games I test with." />
+                    <DockPanel LastChildFill="False">
+                        <Button Style="{StaticResource Primary}" Content="Donate $5 on Ko-fi" Click="Kofi_Click" />
+                        <Button Content="Patreon" Margin="8,0,0,0" Click="Patreon_Click" />
+                        <Button x:Name="DonateClose" DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Close" Click="DonateClose_Click" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

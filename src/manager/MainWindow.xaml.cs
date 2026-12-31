@@ -1,6 +1,10 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -47,6 +51,45 @@ public partial class MainWindow : Window
         NavHome.IsChecked = true;
         RefreshState();
         RefreshPreset();
+        if (Session.JustUpdated) ShowDonate("Updated to " + UpdateService.CurrentVersionText);
+    }
+
+    private void Donate_Click(object sender, RoutedEventArgs e) => ShowDonate("Donate");
+
+    private void ShowDonate(string title)
+    {
+        DonateTitle.Text = title;
+        DonateOverlay.Visibility = Visibility.Visible;
+        Dispatcher.BeginInvoke(() => DonateClose.Focus(), DispatcherPriority.Input);
+    }
+
+    private void Kofi_Click(object sender, RoutedEventArgs e) => OpenDonation("https://ko-fi.com/hybred");
+
+    private void Patreon_Click(object sender, RoutedEventArgs e) => OpenDonation("https://www.patreon.com/c/Hybred");
+
+    private void DonateClose_Click(object sender, RoutedEventArgs e) => DonateOverlay.Visibility = Visibility.Collapsed;
+
+    private void OpenDonation(string url)
+    {
+        DonateOverlay.Visibility = Visibility.Collapsed;
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or Win32Exception)
+        {
+            Session.Fail("Couldn't open " + url, ex);
+        }
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && DonateOverlay.Visibility == Visibility.Visible)
+        {
+            DonateOverlay.Visibility = Visibility.Collapsed;
+            e.Handled = true;
+        }
+        base.OnPreviewKeyDown(e);
     }
 
     private static async Task StartAsync()

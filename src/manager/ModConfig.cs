@@ -56,6 +56,8 @@ public sealed class ModConfig
     public bool CrosshairDebug { get; set; }
     public bool SkipIntro { get; set; }
     public bool CheckOnLaunch { get; set; } = true;
+    // Empty when the last manager that ran didn't store its version yet.
+    public string LastVersion { get; set; } = "";
     public string? GameDir { get; set; }
     public bool CoopEndOnDeath { get; set; }
     public bool CoopSyncFix { get; set; } = true;
@@ -345,6 +347,8 @@ public sealed class ModConfig
             {
                 if (key.ToLowerInvariant() == "checkonlaunch")
                     config.CheckOnLaunch = ParseBool(value, config.CheckOnLaunch);
+                else if (key.Equals("LastVersion", StringComparison.OrdinalIgnoreCase))
+                    config.LastVersion = value;
             }
             else if (section.Equals("Game", StringComparison.OrdinalIgnoreCase))
             {
@@ -443,6 +447,7 @@ public sealed class ModConfig
             "",
             "[Update]",
             $"CheckOnLaunch={(CheckOnLaunch ? 1 : 0)}",
+            "LastVersion=" + LastVersion,
             "",
             "[Game]",
             "Folder=" + GameDir,

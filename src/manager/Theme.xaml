@@ -31,6 +31,7 @@
     <Geometry x:Key="IconCoop">M10,6.8 A2.8,2.8 0 1 1 4.4,6.8 A2.8,2.8 0 1 1 10,6.8 Z M1.8,16.2 C1.8,13.2 4,11.8 7.2,11.8 C10.4,11.8 12.6,13.2 12.6,16.2 M12.6,4.1 A2.8,2.8 0 0 1 12.6,9.5 M14.6,12 C16.8,12.5 18.2,13.8 18.2,16.2</Geometry>
     <Geometry x:Key="IconGraphics">M2.5,3.8 H17.5 V13.6 H2.5 Z M10,13.6 V16.8 M6.5,16.8 H13.5</Geometry>
     <Geometry x:Key="IconSettings">M2.5,5.5 H9 M13.4,5.5 H17.5 M13.4,5.5 A2.2,2.2 0 1 1 9,5.5 A2.2,2.2 0 1 1 13.4,5.5 Z M2.5,14.5 H5.6 M10,14.5 H17.5 M10,14.5 A2.2,2.2 0 1 1 5.6,14.5 A2.2,2.2 0 1 1 10,14.5 Z</Geometry>
+    <Geometry x:Key="IconHeart">M10,16.6 L3.9,10.4 A3.9,3.9 0 0 1 3.9,4.9 A3.9,3.9 0 0 1 9.4,4.9 L10,5.5 L10.6,4.9 A3.9,3.9 0 0 1 16.1,4.9 A3.9,3.9 0 0 1 16.1,10.4 Z</Geometry>
     <Geometry x:Key="IconReset">M4,5 V8.8 H7.8 M4.3,8.6 A6,6 0 1 1 4.6,12.6</Geometry>
     <Geometry x:Key="IconPlay">M6,4 L15.5,10 L6,16 Z</Geometry>
     <Geometry x:Key="MarkCone">M60,58 H196 L128,158 Z</Geometry>
@@ -181,6 +182,35 @@
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource Raised}" />
                             <Setter Property="Foreground" Value="{StaticResource Text}" />
                             <Setter TargetName="Icon" Property="Stroke" Value="{StaticResource Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Looks like a NavItem but opens something instead of a page. -->
+    <Style x:Key="NavButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        <Setter Property="FontFamily" Value="{StaticResource Body}" />
+        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="12,9">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{TemplateBinding Tag}" Width="20" Height="20" StrokeThickness="1.5"
+                                  Stroke="{TemplateBinding Foreground}" StrokeLineJoin="Round"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#151917" />
+                            <Setter Property="Foreground" Value="{StaticResource Text}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
